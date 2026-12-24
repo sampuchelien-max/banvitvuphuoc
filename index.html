@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Bắn Vịt Hệ Tuần Hoàn</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    #gameWrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 48%, #bae6fd 72%, #22c55e 72%, #15803d 100%);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Clouds */
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      pointer-events: none;
+      animation: drift linear infinite;
+    }
+    @keyframes drift {
+      from { transform: translateX(-200px); }
+      to { transform: translateX(calc(100vw + 200px)); }
+    }
+
+    /* Top HUD */
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .stats-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    #soundToggle {
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #questionBox {
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 12px 16px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      max-width: 920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    #questionText {
+      font-size: clamp(15px, 2.2vw, 20px);
+      font-weight: 800;
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+    #feedbackBanner {
+      position: absolute;
+      top: 135px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #feedbackBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1.05);
+    }
+    #feedbackBanner.ok { background: #16a34a; color: #fff; box-shadow: 0 4px 16px rgba(22,163,74,0.5); }
+    #feedbackBanner.bad { background: #dc2626; color: #fff; box-shadow: 0 4px 16px rgba(220,38,38,0.5); }
+
+    /* Ducks Layer */
+    #ducksLayer {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+    }
+
+    .duck {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: crosshair;
+      will-change: transform, left, top;
+      transition: filter 0.15s;
+    }
+    .duck:hover { filter: brightness(1.08); }
+    .duck-body {
+      position: relative;
+      width: 82px;
+      height: 48px;
+      border-radius: 50% 60% 45% 45%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset -6px -6px 0 rgba(0,0,0,0.18), 0 6px 12px rgba(0,0,0,0.25);
+    }
+    .duck-head {
+      position: absolute;
+      right: -12px;
+      top: -16px;
+      width: 34px;
+      height: 30px;
+      border-radius: 50%;
+      background: inherit;
+    }
+    .duck-eye {
+      position: absolute;
+      right: 6px;
+      top: 7px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 1.5px solid #fff;
+    }
+    .duck-beak {
+      position: absolute;
+      right: -12px;
+      top: 12px;
+      width: 16px;
+      height: 9px;
+      border-radius: 2px 8px 8px 2px;
+      background: #f59e0b;
+    }
+    .duck-wing {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      width: 34px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.45);
+      transform-origin: left center;
+      animation: flap 0.28s ease-in-out infinite alternate;
+    }
+    @keyframes flap {
+      from { transform: rotate(-28deg); }
+      to { transform: rotate(22deg); }
+    }
+    .duck-flip .duck-body { transform: scaleX(-1); }
+
+    .answer-tag {
+      margin-top: 6px;
+      max-width: 240px;
+      min-width: 130px;
+      background: rgba(255, 255, 255, 0.96);
+      color: #0f172a;
+      border: 2px solid #0f172a;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: clamp(12px, 1.5vw, 14px);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.25;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.28);
+    }
+    .answer-tag .badge {
+      display: inline-block;
+      background: #0f172a;
+      color: #38bdf8;
+      border-radius: 5px;
+      padding: 1px 6px;
+      margin-right: 4px;
+      font-size: 12px;
+    }
+
+    /* Falling Duck Animation when hit correctly */
+    .duck.falling {
+      pointer-events: none;
+      animation: duckFall 0.95s cubic-bezier(0.32, 0.0, 0.67, 0.15) forwards;
+    }
+    @keyframes duckFall {
+      0% { transform: rotate(0deg) scale(1.1); opacity: 1; }
+      20% { transform: rotate(-25deg) translateY(-18px) scale(1.05); opacity: 1; }
+      100% { transform: rotate(540deg) translateY(110vh) scale(0.75); opacity: 0.85; }
+    }
+    .duck.wrong-hit {
+      animation: shakeWrong 0.35s ease;
+    }
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); filter: sepia(1) hue-rotate(-50deg) saturate(4); }
+      75% { transform: translateX(8px); filter: sepia(1) hue-rotate(-50deg) saturate(4); }
+    }
+
+    /* FX Canvas for shots & feathers */
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .card h1 {
+      font-size: clamp(24px, 4vw, 32px);
+      margin-bottom: 10px;
+      color: #38bdf8;
+    }
+    .card p {
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+    .btn {
+      display: inline-block;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.12s;
+    }
+    .btn:hover { background: #7dd3fc; transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); }
+    .music-note {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .music-note input[type="file"] {
+      margin-top: 8px;
+      color: #e2e8f0;
+      font-size: 12px;
+      max-width: 100%;
+    }
+    .score-big {
+      font-size: 46px;
+      font-weight: 900;
+      color: #facc15;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameWrapper">
+    <div id="cloudsLayer"></div>
+    <canvas id="fxCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="stats-bar">
+        <div class="pill">Câu: <span id="qProgress">0/12</span></div>
+        <div class="pill">Điểm: <span id="scoreEl">0</span></div>
+        <div class="pill">Mạng: <span id="livesEl">❤️❤️❤️</span></div>
+        <button id="soundToggle">🔊 Âm thanh: BẬT</button>
+      </div>
+      <div id="questionBox">
+        <div id="questionText">Sẵn sàng bắn vịt Hệ Tuần Hoàn!</div>
+      </div>
+    </div>
+
+    <div id="feedbackBanner"></div>
+    <div id="ducksLayer"></div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="overlay">
+      <div class="card">
+        <h1>🎯 Bắn Vịt Hệ Tuần Hoàn</h1>
+        <p>
+          Mỗi lượt chơi bốc ngẫu nhiên <b>12/24 câu hỏi</b> về Hệ tuần hoàn (trộn cả đáp án A/B/C/D).<br/>
+          Đọc câu hỏi trên cùng rồi <b>bắn trúng con vịt</b> mang đáp án đúng!<br/>
+          Hỗ trợ <b>chuột (PC)</b> và <b>chạm trực tiếp (Điện thoại)</b>.
+        </p>
+        <button class="btn" id="startBtn">Bắt đầu chơi</button>
+        <div class="music-note">
+          Khi thắng 12/12 câu, game tự phát <code>die-for-you.mp3</code> (nếu có cùng thư mục) hoặc nhạc cao trào tích hợp sẵn.
+        </div>
+      </div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="endScreen" class="overlay hidden">
+      <div class="card">
+        <h1 id="endTitle">Hoàn thành!</h1>
+        <div class="score-big" id="endScore">0/12</div>
+        <p id="endDesc">Bạn đã xuất sắc vượt qua thử thách Hệ tuần hoàn!</p>
+        <button class="btn" id="restartBtn">Chơi lại (12 câu mới)</button>
+        <div class="music-note" id="musicPickerBox">
+          Muốn phát file nhạc <b>Die For You</b> từ máy khi thắng?<br/>
+          <input type="file" id="customAudioInput" accept="audio/*" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional local audio file placed in the same folder -->
+  <audio id="victoryAudio" src="die-for-you.mp3" preload="auto"></audio>
+
+  <script>
+    // ====== 24 CÂU HỎI HỆ TUẦN HOÀN ======
+    const QUESTION_BANK = [
+      { q: "Cơ quan nào đóng vai trò như 'máy bơm' đẩy máu đi khắp cơ thể?", a: "Tim", w: ["Phổi", "Gan", "Thận"] },
+      { q: "Hệ tuần hoàn của người thuộc loại nào?", a: "Tuần hoàn kín, kép", w: ["Tuần hoàn hở", "Tuần hoàn kín, đơn", "Tuần hoàn không tim"] },
+      { q: "Tim người có bao nhiêu ngăn?", a: "4 ngăn", w: ["2 ngăn", "3 ngăn", "5 ngăn"] },
+      { q: "Thành tâm thất nào dày nhất vì phải bơm máu đi nuôi toàn cơ thể?", a: "Tâm thất trái", w: ["Tâm thất phải", "Tâm nhĩ trái", "Tâm nhĩ phải"] },
+      { q: "Loại mạch máu nào dẫn máu từ tim đi đến các cơ quan?", a: "Động mạch", w: ["Tĩnh mạch", "Mao mạch", "Mạch bạch huyết"] },
+      { q: "Loại mạch máu nào dẫn máu từ các cơ quan trở về tim?", a: "Tĩnh mạch", w: ["Động mạch", "Mao mạch", "Động mạch chủ"] },
+      { q: "Sự trao đổi chất và khí giữa máu với tế bào diễn ra ở đâu?", a: "Mao mạch", w: ["Động mạch chủ", "Tĩnh mạch chủ", "Tâm nhĩ phải"] },
+      { q: "Vòng tuần hoàn nhỏ (vòng tuần hoàn phổi) bắt đầu từ ngăn nào của tim?", a: "Tâm thất phải", w: ["Tâm thất trái", "Tâm nhĩ phải", "Tâm nhĩ trái"] },
+      { q: "Vòng tuần hoàn lớn bắt đầu từ ngăn nào của tim?", a: "Tâm thất trái", w: ["Tâm thất phải", "Tâm nhĩ trái", "Tâm nhĩ phải"] },
+      { q: "Tế bào máu nào có chức năng chính là vận chuyển khí O₂ và CO₂?", a: "Hồng cầu", w: ["Bạch cầu", "Tiểu cầu", "Huyết tương"] },
+      { q: "Tế bào máu nào tham gia bảo vệ cơ thể, tiêu diệt vi khuẩn?", a: "Bạch cầu", w: ["Hồng cầu", "Tiểu cầu", "Hồng cầu lưới"] },
+      { q: "Thành phần nào của máu giúp đông máu khi bị thương?", a: "Tiểu cầu", w: ["Hồng cầu", "Bạch cầu", "Nước mô"] },
+      { q: "Sắc tố đỏ giúp hồng cầu liên kết và vận chuyển khí O₂ gọi là gì?", a: "Hemoglobin (Hb)", w: ["Melanin", "Insulin", "Pepsin"] },
+      { q: "Van giữa tâm nhĩ trái và tâm thất trái là van gì?", a: "Van hai lá", w: ["Van ba lá", "Van tổ chim", "Van tĩnh mạch"] },
+      { q: "Van giữa tâm nhĩ phải và tâm thất phải là van gì?", a: "Van ba lá", w: ["Van hai lá", "Van động mạch chủ", "Van động mạch phổi"] },
+      { q: "Trong mạch máu nào có van giúp máu chảy một chiều, không chảy ngược?", a: "Tĩnh mạch", w: ["Động mạch lớn", "Mao mạch", "Động mạch chủ"] },
+      { q: "Máu giàu O₂ từ phổi trở về tim sẽ đổ vào ngăn nào?", a: "Tâm nhĩ trái", w: ["Tâm nhĩ phải", "Tâm thất phải", "Tâm thất trái"] },
+      { q: "Máu nghèo O₂ từ cơ thể trở về tim sẽ đổ vào ngăn nào?", a: "Tâm nhĩ phải", w: ["Tâm nhĩ trái", "Tâm thất trái", "Tâm thất phải"] },
+      { q: "Nhịp tim trung bình của người trưởng thành lúc nghỉ ngơi khoảng bao nhiêu?", a: "60 – 100 lần/phút", w: ["20 – 40 lần/phút", "120 – 160 lần/phút", "180 – 200 lần/phút"] },
+      { q: "Huyết áp là gì?", a: "Áp lực của máu tác dụng lên thành mạch", w: ["Tốc độ dòng máu chảy", "Số lượng hồng cầu trong máu", "Lượng đường có trong máu"] },
+      { q: "Động mạch nào vận chuyển máu giàu CO₂ (nghèo O₂)?", a: "Động mạch phổi", w: ["Động mạch chủ", "Động mạch vành", "Động mạch cảnh"] },
+      { q: "Tĩnh mạch nào vận chuyển máu giàu O₂?", a: "Tĩnh mạch phổi", w: ["Tĩnh mạch chủ trên", "Tĩnh mạch chủ dưới", "Tĩnh mạch cửa"] },
+      { q: "Nút tạo nhịp chính (nút phát xung) điều hòa nhịp tim tự động là gì?", a: "Nút xoang nhĩ", w: ["Van tổ chim", "Tâm thất trái", "Vách liên thất"] },
+      { q: "Thói quen nào sau đây giúp bảo vệ hệ tuần hoàn khỏe mạnh?", a: "Tập thể dục đều đặn, ăn giảm muối/mỡ", w: ["Hút thuốc lá", "Thức khuya thường xuyên", "Ăn nhiều đồ chiên rán"] }
+    ];
+
+    const LETTERS = ["A", "B", "C", "D"];
+    const DUCK_COLORS = ["#facc15", "#f97316", "#ec4899", "#a855f7"];
+
+    // ====== DOM ======
+    const gameWrapper = document.getElementById("gameWrapper");
+    const cloudsLayer = document.getElementById("cloudsLayer");
+    const ducksLayer = document.getElementById("ducksLayer");
+    const fxCanvas = document.getElementById("fxCanvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    const questionText = document.getElementById("questionText");
+    const qProgress = document.getElementById("qProgress");
+    const scoreEl = document.getElementById("scoreEl");
+    const livesEl = document.getElementById("livesEl");
+    const feedbackBanner = document.getElementById("feedbackBanner");
+    const startScreen = document.getElementById("startScreen");
+    const endScreen = document.getElementById("endScreen");
+    const endTitle = document.getElementById("endTitle");
+    const endScore = document.getElementById("endScore");
+    const endDesc = document.getElementById("endDesc");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const soundToggle = document.getElementById("soundToggle");
+    const victoryAudio = document.getElementById("victoryAudio");
+    const customAudioInput = document.getElementById("customAudioInput");
+
+    // ====== STATE ======
+    let sessionQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let lives = 3;
+    let ducks = [];
+    let particles = [];
+    let shotRings = [];
+    let isPlaying = false;
+    let isTransitioning = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let victoryTimer = null;
+    let lastTime = 0;
+
+    // ====== RESIZE FX CANVAS ======
+    function resizeCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // ====== CLOUDS ======
+    function createClouds() {
+      cloudsLayer.innerHTML = "";
+      for (let i = 0; i < 6; i++) {
+        const c = document.createElement("div");
+        c.className = "cloud";
+        const w = 90 + Math.random() * 110;
+        c.style.width = w + "px";
+        c.style.height = (w * 0.36) + "px";
+        c.style.top = (14 + Math.random() * 40) + "%";
+        c.style.left = (Math.random() * 100) + "vw";
+        c.style.animationDuration = (28 + Math.random() * 24) + "s";
+        c.style.animationDelay = (-Math.random() * 25) + "s";
+        cloudsLayer.appendChild(c);
+      }
+    }
+    createClouds();
+
+    // ====== AUDIO (Web Audio API + Optional MP3) ======
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, duration, type = "sine", vol = 0.14, slideTo = null) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function sfxShot() {
+      playTone(220, 0.09, "sawtooth", 0.15, 55);
+      playTone(680, 0.06, "square", 0.06, 160);
+    }
+
+    function sfxCorrect() {
+      playTone(523.25, 0.12, "triangle", 0.18);
+      setTimeout(() => playTone(659.25, 0.12, "triangle", 0.18), 80);
+      setTimeout(() => playTone(783.99, 0.24, "triangle", 0.2), 160);
+    }
+
+    function sfxWrong() {
+      playTone(240, 0.18, "sawtooth", 0.16, 140);
+      setTimeout(() => playTone(180, 0.24, "sawtooth", 0.16, 95), 110);
+    }
+
+    // Epic Synth Chorus Fallback when winning 12/12
+    function playSynthVictory() {
+      if (!soundEnabled || !audioCtx) return;
+      stopVictoryMusic();
+      const notes = [
+        [293.66, 0.28], [349.23, 0.28], [440.00, 0.42], [587.33, 0.42],
+        [523.25, 0.28], [440.00, 0.28], [392.00, 0.48], [440.00, 0.24],
+        [587.33, 0.32], [659.25, 0.32], [698.46, 0.48], [587.33, 0.36],
+        [523.25, 0.28], [440.00, 0.28], [587.33, 0.72]
+      ];
+      let t = audioCtx.currentTime + 0.05;
+      notes.forEach(([freq, dur]) => {
+        const osc = audioCtx.createOscillator();
+        const sub = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        sub.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        sub.frequency.setValueAtTime(freq / 2, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.11, t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        sub.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        sub.start(t);
+        osc.stop(t + dur + 0.02);
+        sub.stop(t + dur + 0.02);
+        t += dur;
+      });
+    }
+
+    function playVictoryMusic() {
+      if (!soundEnabled) return;
+      victoryAudio.currentTime = 0;
+      const playPromise = victoryAudio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // If die-for-you.mp3 is missing or blocked, use built-in epic synth
+          playSynthVictory();
+        });
+      }
+    }
+
+    function stopVictoryMusic() {
+      victoryAudio.pause();
+      victoryAudio.currentTime = 0;
+      if (victoryTimer) { clearTimeout(victoryTimer); victoryTimer = null; }
+    }
+
+    soundToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      soundEnabled = !soundEnabled;
+      soundToggle.textContent = soundEnabled ? "🔊 Âm thanh: BẬT" : "🔇 Âm thanh: TẮT";
+      if (!soundEnabled) stopVictoryMusic();
+    });
+
+    customAudioInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      victoryAudio.src = url;
+      if (!endScreen.classList.contains("hidden") && score === 12) {
+        playVictoryMusic();
+      }
+    });
+
+    // ====== FX (SHOT RING & FEATHERS) ======
+    function spawnShotFX(x, y, color = "#fef08a") {
+      shotRings.push({ x, y, r: 6, maxR: 42, alpha: 1, color });
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+        const speed = 2.5 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 2 + Math.random() * 3,
+          color,
+          life: 1
+        });
+      }
+    }
+
+    function spawnFeathers(x, y, color) {
+      for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 6;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          r: 4 + Math.random() * 5,
+          color: i % 3 === 0 ? "#ffffff" : color,
+          life: 1
+        });
+      }
+    }
+
+    function updateFX() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+      for (let i = shotRings.length - 1; i >= 0; i--) {
+        const s = shotRings[i];
+        s.r += 3.2;
+        s.alpha -= 0.08;
+        if (s.alpha <= 0) { shotRings.splice(i, 1); continue; }
+        fxCtx.save();
+        fxCtx.strokeStyle = s.color;
+        fxCtx.globalAlpha = s.alpha;
+        fxCtx.lineWidth = 3;
+        fxCtx.beginPath();
+        fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.14;
+        p.life -= 0.025;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        fxCtx.save();
+        fxCtx.globalAlpha = p.life;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        fxCtx.fill();
+        fxCtx.restore();
+      }
+    }
+
+    // Shoot anywhere on stage for shot effect
+    gameWrapper.addEventListener("pointerdown", (e) => {
+      if (!isPlaying) return;
+      initAudio();
+      if (e.target.closest("#soundToggle") || e.target.closest(".overlay")) return;
+      sfxShot();
+      spawnShotFX(e.clientX, e.clientY, "#fde047");
+    });
+
+    // ====== UTILS ======
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function showFeedback(text, isOk) {
+      feedbackBanner.textContent = text;
+      feedbackBanner.className = "show " + (isOk ? "ok" : "bad");
+      setTimeout(() => {
+        feedbackBanner.className = "";
+      }, 950);
+    }
+
+    function updateHUD() {
+      qProgress.textContent = `${Math.min(currentIndex + 1, 12)}/12`;
+      scoreEl.textContent = score;
+      livesEl.textContent = lives > 0 ? "❤️".repeat(lives) : "💔";
+    }
+
+    // ====== GAME FLOW ======
+    function startGame() {
+      initAudio();
+      stopVictoryMusic();
+      sessionQuestions = shuffle(QUESTION_BANK).slice(0, 12);
+      currentIndex = 0;
+      score = 0;
+      lives = 3;
+      isPlaying = true;
+      isTransitioning = false;
+      startScreen.classList.add("hidden");
+      endScreen.classList.add("hidden");
+      updateHUD();
+      loadQuestion();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function loadQuestion() {
+      ducksLayer.innerHTML = "";
+      ducks = [];
+      isTransitioning = false;
+
+      if (currentIndex >= sessionQuestions.length) {
+        finishGame(true);
+        return;
+      }
+
+      const item = sessionQuestions[currentIndex];
+      questionText.textContent = `Câu ${currentIndex + 1}: ${item.q}`;
+      updateHUD();
+
+      const options = shuffle([
+        { text: item.a, correct: true },
+        ...item.w.map(t => ({ text: t, correct: false }))
+      ]);
+
+      const stageW = window.innerWidth;
+      const stageH = window.innerHeight;
+      const topSafe = Math.max(155, Math.min(200, stageH * 0.25));
+      const bottomSafe = stageH - 130;
+      const laneH = (bottomSafe - topSafe) / 4;
+
+      options.forEach((opt, idx) => {
+        const el = document.createElement("div");
+        el.className = "duck";
+        const color = DUCK_COLORS[idx % DUCK_COLORS.length];
+
+        el.innerHTML = `
+          <div class="duck-body" style="background:${color}">
+            <div class="duck-wing"></div>
+            <div class="duck-head">
+              <div class="duck-eye"></div>
+              <div class="duck-beak"></div>
+            </div>
+          </div>
+          <div class="answer-tag">
+            <span class="badge">${LETTERS[idx]}</span>${opt.text}
+          </div>
+        `;
+
+        const dir = idx % 2 === 0 ? 1 : -1;
+        if (dir === -1) el.classList.add("duck-flip");
+
+        const x = dir === 1
+          ? Math.random() * (stageW * 0.4)
+          : stageW - 220 - Math.random() * (stageW * 0.4);
+        const y = topSafe + idx * laneH + laneH * 0.1;
+        const speed = (68 + Math.random() * 48) * (stageW < 600 ? 0.8 : 1.1) * dir;
+
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+
+        const duckObj = {
+          el,
+          x,
+          y,
+          baseY: y,
+          speed,
+          phase: Math.random() * Math.PI * 2,
+          correct: opt.correct,
+          color,
+          hit: false
+        };
+
+        el.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+          if (!isPlaying || isTransitioning || duckObj.hit) return;
+          initAudio();
+          sfxShot();
+          spawnShotFX(e.clientX, e.clientY, opt.correct ? "#4ade80" : "#f87171");
+          handleDuckHit(duckObj, e.clientX, e.clientY);
+        });
+
+        ducksLayer.appendChild(el);
+        ducks.push(duckObj);
+      });
+    }
+
+    function handleDuckHit(duckObj, cx, cy) {
+      if (duckObj.correct) {
+        isTransitioning = true;
+        duckObj.hit = true;
+        score++;
+        updateHUD();
+        sfxCorrect();
+        spawnFeathers(cx, cy, duckObj.color);
+        duckObj.el.classList.add("falling");
+        showFeedback("Chính xác! +1 điểm 🎯", true);
+        setTimeout(() => {
+          currentIndex++;
+          loadQuestion();
+        }, 900);
+      } else {
+        duckObj.el.classList.remove("wrong-hit");
+        void duckObj.el.offsetWidth;
+        duckObj.el.classList.add("wrong-hit");
+        lives--;
+        updateHUD();
+        sfxWrong();
+        showFeedback("Sai rồi! Mất 1 mạng ❌", false);
+        if (lives <= 0) {
+          isTransitioning = true;
+          setTimeout(() => finishGame(false), 650);
+        }
+      }
+    }
+
+    function finishGame(wonAll) {
+      isPlaying = false;
+      ducksLayer.innerHTML = "";
+      endScore.textContent = `${score}/12`;
+      if (wonAll && score === 12) {
+        endTitle.textContent = "🏆 CHIẾN THẮNG TUYỆT ĐỐI!";
+        endDesc.textContent = "Đỉnh quá! Bạn đã bắn đúng toàn bộ 12/12 câu về Hệ tuần hoàn!";
+        playVictoryMusic();
+      } else if (wonAll) {
+        endTitle.textContent = "Hoàn thành!";
+        endDesc.textContent = "Bạn đã đi hết 12 câu. Thử lại để đạt 12/12 nhé!";
+      } else {
+        endTitle.textContent = "Hết mạng rồi!";
+        endDesc.textContent = "Đừng nản, bấm chơi lại để gặp bộ 12 câu ngẫu nhiên mới!";
+      }
+      endScreen.classList.remove("hidden");
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const stageW = window.innerWidth;
+      ducks.forEach((d) => {
+        if (d.hit) return;
+        d.x += d.speed * dt;
+        d.phase += dt * 4;
+        d.y = d.baseY + Math.sin(d.phase) * 9;
+
+        const w = d.el.offsetWidth || 160;
+        if (d.speed > 0 && d.x > stageW + 20) {
+          d.x = -w - 10;
+        } else if (d.speed < 0 && d.x < -w - 20) {
+          d.x = stageW + 10;
+        }
+        d.el.style.left = d.x + "px";
+        d.el.style.top = d.y + "px";
+      });
+
+      updateFX();
+
+      if (isPlaying || particles.length > 0 || shotRings.length > 0) {
+        requestAnimationFrame(loop);
+      }
+    }
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+  </script>
+</body>
+</html>
